@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T19:17:03.106Z",
+  "updatedAt": "2026-12-13T19:18:16.696Z",
   "invite": "https://discord.gg/Xwad9H3y2w",
   "members": 592,
   "ticker": [],
@@ -8,7 +8,14 @@
     "text": ""
   },
   "matches": [],
-  "news": [],
+  "news": [
+    {
+      "title": "Mecz Jaga - Widzew",
+      "text": "Godzina 21:00",
+      "date": "2026-12-13",
+      "image": "https://raw.githubusercontent.com/Prosek221/wisla-strona/main/img/1797189494381-9gu70.png"
+    }
+  ],
   "events": [
     {
       "name": "Mecz Jagieloni Białystok z Widzewem Łódź",
