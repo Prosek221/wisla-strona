@@ -255,6 +255,12 @@
   <div class="grid reveal" id="eventsList"><div class="skeleton"></div><div class="skeleton"></div></div>
 </section>
 
+<!-- POLLS -->
+<section id="polls">
+  <div class="sec-head reveal"><div><span class="eyebrow">Głos fanów</span><h2>Ankiety</h2></div></div>
+  <div class="grid reveal" id="pollsGrid"></div>
+</section>
+
 <!-- LEADERS -->
 <section id="leaders">
   <div class="sec-head reveal"><div><span class="eyebrow">Zarząd grupy</span><h2>Zarząd</h2></div></div>
@@ -304,6 +310,7 @@
     <button class="tab-btn" data-tab="tab-events" data-perm="events" onclick="switchTab('tab-events',this)">Wydarzenia</button>
     <button class="tab-btn" data-tab="tab-apps" data-perm="applications" onclick="switchTab('tab-apps',this)">Podania</button>
     <button class="tab-btn" data-tab="tab-matches" data-perm="matches" onclick="switchTab('tab-matches',this)">Mecze</button>
+    <button class="tab-btn" data-tab="tab-polls" data-perm="polls" onclick="switchTab('tab-polls',this)">Ankiety</button>
     <button class="tab-btn" data-tab="tab-board" data-perm="board" onclick="switchTab('tab-board',this)">Zarząd</button>
     <button class="tab-btn" data-tab="tab-ticker" data-perm="ticker" onclick="switchTab('tab-ticker',this)">Pasek</button>
     <button class="tab-btn" data-tab="tab-recruit" data-perm="recruitment" onclick="switchTab('tab-recruit',this)">Rekrutacja</button>
@@ -366,6 +373,16 @@
       <div id="matchesList"></div>
     </div>
 
+    <div class="admin-section" id="tab-polls" data-perm="polls">
+      <div class="form-box">
+        <h3 class="fh">Nowa ankieta</h3>
+        <div class="field"><label>Pytanie</label><input id="pollQ"></div>
+        <div class="field"><label>Odpowiedzi (każda w osobnej linii, min. 2)</label><textarea id="pollOpts" style="min-height:120px"></textarea></div>
+        <button class="btn btn-primary btn-sm" onclick="addPoll()">Opublikuj ankietę</button>
+      </div>
+      <div id="pollList"></div>
+    </div>
+
     <div class="admin-section" id="tab-board" data-perm="board">
       <div class="form-box">
         <h3 class="fh">Dodaj do zarządu</h3>
@@ -416,6 +433,7 @@
    KONFIGURACJA: adres Workera
    ============================================================ */
 const WORKER_URL = 'https://proud-mountain-2e49.jasiukruczek13.workers.dev';
+
 /* ============================================================
    POMOCNICZE
    ============================================================ */
@@ -460,6 +478,7 @@ function renderAll(){
   renderLeaders();
   renderRecruit();
   renderGallery();
+  renderPolls();
   document.getElementById('updated').textContent =
     DATA.updatedAt ? 'Ostatnia aktualizacja: ' + new Date(DATA.updatedAt).toLocaleString('pl-PL') : '';
 }
@@ -680,7 +699,7 @@ function switchTab(id, btn){
   document.getElementById(id).classList.add('active');
   btn.classList.add('active');
   const load = { 'tab-news': loadNewsAdmin, 'tab-events': loadEventsAdmin, 'tab-apps': loadApps,
-                 'tab-matches': loadMatches, 'tab-board': fillBoard, 'tab-ticker': fillTicker, 'tab-recruit': fillRecruit };
+                 'tab-matches': loadMatches, 'tab-board': fillBoard, 'tab-ticker': fillTicker, 'tab-recruit': fillRecruit, 'tab-polls': loadPolls };
   if (load[id]) load[id]();
 }
 
@@ -891,6 +910,88 @@ async function botPublish(){
   const d = await call('publish', {});
   if (d) { toast(d.published ? 'Strona opublikowana' : 'Nie udało się opublikować'); refreshSoon(); }
 }
+
+/* ---------- ANKIETY ---------- */
+const POLL_VOTES_KEY = 'strefa_poll_votes';
+function myPollVotes(){ try { return JSON.parse(localStorage.getItem(POLL_VOTES_KEY) || '{}'); } catch(e){ return {}; } }
+
+function renderPolls(){
+  const grid = document.getElementById('pollsGrid');
+  const polls = DATA.polls || [];
+  if (!polls.length){ grid.innerHTML = '<div class="empty-note">Brak ankiet.</div>'; return; }
+  const mine = myPollVotes();
+  grid.innerHTML = polls.map(p => {
+    const top = Math.max(1, ...p.options.map(o => o.count));
+    const rows = p.options.map((o, i) => {
+      const pct = p.total ? Math.round(o.count / p.total * 100) : 0;
+      const voteBtn = (ME && p.open)
+        ? `<button class="mini-btn edit" onclick="vote('${p.id}', ${i})">${mine[p.id] === i ? 'Twój głos' : 'Głosuj'}</button>`
+        : (mine[p.id] === i ? '<span class="sub">Twój głos</span>' : '');
+      return `
+        <div style="margin:12px 0">
+          <div style="display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-bottom:6px">
+            <span>${esc(o.text)}</span><span class="sub">${o.count} · ${pct}%</span>
+          </div>
+          <div style="height:8px;background:#1d1d24;border-radius:4px;overflow:hidden">
+            <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,var(--red),var(--red-glow));transition:width .6s"></div>
+          </div>
+          <div style="margin-top:6px">${voteBtn}</div>
+        </div>`;
+    }).join('');
+    return `
+      <div class="card reveal">
+        <div class="card-body">
+          <div class="card-meta">${p.open ? 'Trwa głosowanie' : 'Zakończona'} · głosów: ${p.total}</div>
+          <h3>${esc(p.question)}</h3>
+          ${rows}
+          ${!ME ? '<div class="sub">Zaloguj się przez Discord, żeby głosować.</div>' : ''}
+        </div>
+      </div>`;
+  }).join('');
+  revealAll(grid);
+}
+
+async function vote(pollId, option){
+  if (!ME) return toast('Zaloguj się, żeby głosować');
+  const r = await fetch(WORKER_URL + '/api/vote', {
+    method: 'POST',
+    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pollId, option }),
+  }).catch(() => null);
+  const d = r ? await r.json().catch(() => ({})) : {};
+  if (!r || !r.ok){ toast(d.error || 'Nie udało się zagłosować'); return; }
+  const mine = myPollVotes(); mine[pollId] = option;
+  localStorage.setItem(POLL_VOTES_KEY, JSON.stringify(mine));
+  toast('Głos zapisany');
+  refreshSoon();
+}
+
+async function addPoll(){
+  const question = val('pollQ');
+  const options = document.getElementById('pollOpts').value.split('\n').map(s => s.trim()).filter(Boolean);
+  if (!question || options.length < 2) return toast('Podaj pytanie i co najmniej 2 odpowiedzi');
+  const d = await call('polls', { op: 'create', question, options });
+  if (d){ document.getElementById('pollQ').value = ''; document.getElementById('pollOpts').value = ''; loadPolls(); refreshSoon(); }
+}
+async function loadPolls(){
+  const d = await call('polls', null, 'GET');
+  const box = document.getElementById('pollList');
+  if (!d) return;
+  box.innerHTML = d.items.length ? d.items.map(p => `
+    <div class="admin-item" style="display:block">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <div><div style="font-weight:600">${esc(p.question)}</div>
+          <div class="sub">${p.open ? 'otwarta' : 'zamknięta'} · głosów: ${p.total}</div></div>
+        <div style="display:flex;gap:8px">
+          ${p.open ? `<button class="mini-btn edit" onclick="closePoll('${p.id}')">Zamknij</button>` : ''}
+          <button class="mini-btn danger" onclick="delPoll('${p.id}')">Usuń</button>
+        </div>
+      </div>
+      <div style="margin-top:10px">${p.options.map((o, i) => `<div class="sig"><span>${esc(o)}</span><span class="sub">${p.counts[i]}</span></div>`).join('')}</div>
+    </div>`).join('') : '<div class="empty-note">Brak ankiet.</div>';
+}
+async function closePoll(id){ if (await call('polls', { op: 'close', id })){ loadPolls(); refreshSoon(); } }
+async function delPoll(id){ if (confirm('Usunąć ankietę?') && await call('polls', { op: 'delete', id })){ loadPolls(); refreshSoon(); } }
 
 /* ============================================================
    START
