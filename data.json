@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T19:15:59.684Z",
+  "updatedAt": "2026-12-13T19:17:03.106Z",
   "invite": "https://discord.gg/Xwad9H3y2w",
   "members": 592,
   "ticker": [],
@@ -9,7 +9,17 @@
   },
   "matches": [],
   "news": [],
-  "events": [],
+  "events": [
+    {
+      "name": "Mecz Jagieloni Białystok z Widzewem Łódź",
+      "date": "2026-12-13",
+      "time": "21:00",
+      "place": "-",
+      "desc": "Mecz Zgodowy Jagielonii z Widzewem",
+      "image": "https://raw.githubusercontent.com/Prosek221/wisla-strona/main/img/1797189420635-3am6m.png",
+      "status": "open"
+    }
+  ],
   "board": [
     {
       "name": "smin22xx",
