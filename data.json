@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T15:20:59.063Z",
+  "updatedAt": "2026-12-13T15:22:33.770Z",
   "invite": "https://discord.gg/Xwad9H3y2w",
   "members": 592,
   "ticker": [],
@@ -10,5 +10,10 @@
   "matches": [],
   "news": [],
   "events": [],
-  "board": []
+  "board": [
+    {
+      "name": "smin22xx",
+      "role": "Founder"
+    }
+  ]
 }
